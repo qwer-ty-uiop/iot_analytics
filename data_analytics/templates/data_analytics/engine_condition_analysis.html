@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+{% extends 'base.html' %}
+
+{% block title %}高级数据分析结果 - 数据分析平台{% endblock %}
+
+{% block content %}
+    <h1>高级数据分析结果</h1>
+    <p class="lead">综合分析特征重要性、互信息和相关性，为您提供全面的数据洞察。</p>
+    
+    <!-- 特征分析结果 -->
+    <div class="card mb-6">
+        <div class="card-header bg-primary text-white">
+            <h2 class="h5 mb-0"><i class="fas fa-lightbulb-o me-2"></i>特征分析结果</h2>
+        </div>
+        <div class="card-body"> <!-- 补充card-body，保持样式统一 -->
+            <img src="data:image/png;base64,{{ feature_result.plot }}" alt="特征分布分析图" class="img-fluid rounded" />
+        </div>
+    </div>
+    
+    <!-- 互信息分析 -->
+    <div class="card mb-6">
+        <div class="card-header bg-secondary text-white">
+            <h2 class="h5 mb-0"><i class="fas fa-exchange me-2"></i>互信息分析</h2>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6 mb-4">
+                    <div class="overflow-x-auto">
+                        {{ mi_df|safe }}
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <img src="data:image/png;base64,{{ mi_img }}" alt="互信息分析图表" class="img-fluid rounded" />
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 特征重要性 -->
+    <div class="card mb-6">
+        <div class="card-header bg-success text-white">
+            <h2 class="h5 mb-0"><i class="fas fa-trophy me-2"></i>特征重要性评估</h2>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6 mb-4">
+                    <div class="overflow-x-auto">
+                        {{ importance_df|safe }}
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <img src="data:image/png;base64,{{ rf_img }}" alt="随机森林特征重要性图表" class="img-fluid rounded" />
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- ########## 核心修改：JSON格式的综合分析报告（可展开） ########## -->
+    <div class="card mb-6">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+            <h2 class="h5 mb-0"><i class="fas fa-file-text-o me-2"></i>综合分析报告（JSON）</h2>
+            <button id="expandAllBtn" class="btn btn-sm btn-light">全部展开</button>
+        </div>
+        <div class="card-body">
+            <!-- JSON查看器容器 -->
+            <div id="jsonReportViewer" class="json-viewer" style="font-family: 'Consolas', monospace; font-size: 14px; line-height: 1.6; background: #f8f9fa; padding: 15px; border-radius: 6px; overflow-x: auto;"></div>
+            
+            <!-- JSON原始文本（折叠状态，供复制） -->
+            <div class="mt-4">
+                <button id="showRawBtn" class="btn btn-sm btn-outline-secondary">显示原始JSON</button>
+                <div id="rawJsonContainer" class="mt-2 d-none">
+                    <pre style="background: #f8f9fa; padding: 15px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap;">{{ report }}</pre>
+                    <button id="copyRawBtn" class="btn btn-sm btn-outline-primary mt-2">复制原始文本</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JSON展开/折叠的核心JS -->
+    <script>
+        // 1. 解析JSON数据（report是后端传入的JSON字符串）
+        let reportJson;
+        try {
+            // 将Django模板变量report（JSON字符串）解析为JS对象
+            reportJson = JSON.parse('{{ report|escapejs }}'); // escapejs防止引号冲突
+        } catch (e) {
+            document.getElementById('jsonReportViewer').innerHTML = `
+                <div class="alert alert-danger p-3">
+                    <i class="fas fa-exclamation-circle me-2"></i>JSON解析失败：${e.message}
+                </div>
+            `;
+        }
+
+        // 2. JSON转可展开树形结构的递归函数
+        function renderJsonNode(data, parentElement, isArrayItem = false, key = "") {
+            const node = document.createElement("div");
+            node.className = "json-node mb-1";
+
+            // 处理对象（{}）
+            if (typeof data === "object" && data !== null && !Array.isArray(data)) {
+                // 头部：展开按钮 + 键名 + {
+                const header = document.createElement("div");
+                const toggleBtn = document.createElement("span");
+                toggleBtn.className = "json-toggle-btn text-primary me-1 cursor-pointer";
+                toggleBtn.textContent = "▼"; // 初始展开（▼），折叠为（▶）
+                
+                // 键名（非数组项显示）
+                const keySpan = document.createElement("span");
+                if (!isArrayItem) {
+                    keySpan.className = "json-key text-danger"; // 键名红色（匹配Bootstrap危险色）
+                    keySpan.textContent = `"${key}": `;
+                }
+                
+                const braceLeft = document.createElement("span");
+                braceLeft.className = "json-brace text-dark";
+                braceLeft.textContent = "{";
+
+                // 组装头部
+                header.appendChild(toggleBtn);
+                header.appendChild(keySpan);
+                header.appendChild(braceLeft);
+                node.appendChild(header);
+
+                // 子层级容器（初始显示）
+                const childrenContainer = document.createElement("div");
+                childrenContainer.className = "json-children ms-4"; // 缩进4px
+                node.appendChild(childrenContainer);
+
+                // 遍历对象键值对
+                const entries = Object.entries(data);
+                entries.forEach(([childKey, childValue], index) => {
+                    renderJsonNode(childValue, childrenContainer, false, childKey);
+                    // 非最后一项加逗号
+                    if (index !== entries.length - 1) {
+                        const comma = document.createElement("span");
+                        comma.textContent = ",";
+                        childrenContainer.appendChild(comma);
+                    }
+                });
+
+                // 右括号
+                const braceRight = document.createElement("span");
+                braceRight.className = "json-brace text-dark ms-2";
+                braceRight.textContent = "}";
+                node.appendChild(braceRight);
+
+                // 展开/折叠事件
+                toggleBtn.addEventListener("click", () => {
+                    const isExpanded = toggleBtn.textContent === "▼";
+                    toggleBtn.textContent = isExpanded ? "▶" : "▼";
+                    childrenContainer.style.display = isExpanded ? "none" : "block";
+                });
+
+            // 处理数组（[]）
+            } else if (Array.isArray(data)) {
+                const header = document.createElement("div");
+                const toggleBtn = document.createElement("span");
+                toggleBtn.className = "json-toggle-btn text-primary me-1 cursor-pointer";
+                toggleBtn.textContent = "▼";
+                
+                const keySpan = document.createElement("span");
+                if (!isArrayItem) {
+                    keySpan.className = "json-key text-danger";
+                    keySpan.textContent = `"${key}": `;
+                }
+                
+                const bracketLeft = document.createElement("span");
+                bracketLeft.className = "json-bracket text-dark";
+                bracketLeft.textContent = "[";
+                
+                // 数组长度提示
+                const lengthSpan = document.createElement("span");
+                lengthSpan.className = "text-secondary ms-1";
+                lengthSpan.textContent = `// 共 ${data.length} 项`;
+
+                header.appendChild(toggleBtn);
+                header.appendChild(keySpan);
+                header.appendChild(bracketLeft);
+                header.appendChild(lengthSpan);
+                node.appendChild(header);
+
+                // 子层级容器
+                const childrenContainer = document.createElement("div");
+                childrenContainer.className = "json-children ms-4";
+                node.appendChild(childrenContainer);
+
+                // 遍历数组项
+                data.forEach((item, index) => {
+                    renderJsonNode(item, childrenContainer, true, index); // 数组项无键名，用索引标识
+                    if (index !== data.length - 1) {
+                        const comma = document.createElement("span");
+                        comma.textContent = ",";
+                        childrenContainer.appendChild(comma);
+                    }
+                });
+
+                // 右括号
+                const bracketRight = document.createElement("span");
+                bracketRight.className = "json-bracket text-dark ms-2";
+                bracketRight.textContent = "]";
+                node.appendChild(bracketRight);
+
+                // 展开/折叠事件
+                toggleBtn.addEventListener("click", () => {
+                    const isExpanded = toggleBtn.textContent === "▼";
+                    toggleBtn.textContent = isExpanded ? "▶" : "▼";
+                    childrenContainer.style.display = isExpanded ? "none" : "block";
+                });
+
+            // 处理基本类型（字符串、数字、布尔、null）
+            } else {
+                const content = document.createElement("div");
+                // 键名（非数组项显示）
+                if (!isArrayItem) {
+                    const keySpan = document.createElement("span");
+                    keySpan.className = "json-key text-danger";
+                    keySpan.textContent = `"${key}": `;
+                    content.appendChild(keySpan);
+                }
+
+                // 按类型设置颜色（匹配Bootstrap色调）
+                const valueSpan = document.createElement("span");
+                if (typeof data === "string") {
+                    valueSpan.className = "json-string text-primary"; // 字符串蓝色
+                    valueSpan.textContent = `"${data}"`;
+                } else if (typeof data === "number") {
+                    valueSpan.className = "json-number text-success"; // 数字绿色
+                    valueSpan.textContent = data;
+                } else if (typeof data === "boolean") {
+                    valueSpan.className = "json-boolean text-warning"; // 布尔值黄色
+                    valueSpan.textContent = data;
+                } else if (data === null) {
+                    valueSpan.className = "json-null text-secondary"; // null灰色
+                    valueSpan.textContent = "null";
+                }
+
+                content.appendChild(valueSpan);
+                node.appendChild(content);
+            }
+
+            parentElement.appendChild(node);
+        }
+
+        // 3. 页面加载后渲染JSON
+        document.addEventListener("DOMContentLoaded", () => {
+            const viewerContainer = document.getElementById("jsonReportViewer");
+            if (reportJson) {
+                renderJsonNode(reportJson, viewerContainer);
+            }
+
+            // 全部展开按钮逻辑
+            document.getElementById("expandAllBtn").addEventListener("click", () => {
+                const allToggleBtns = document.querySelectorAll(".json-toggle-btn");
+                allToggleBtns.forEach(btn => {
+                    btn.textContent = "▼"; // 全部设为展开状态
+                    const childrenContainer = btn.parentElement.nextElementSibling;
+                    if (childrenContainer && childrenContainer.classList.contains("json-children")) {
+                        childrenContainer.style.display = "block";
+                    }
+                });
+            });
+
+            // 显示/隐藏原始JSON逻辑
+            const showRawBtn = document.getElementById("showRawBtn");
+            const rawJsonContainer = document.getElementById("rawJsonContainer");
+            showRawBtn.addEventListener("click", () => {
+                rawJsonContainer.classList.toggle("d-none");
+                showRawBtn.textContent = rawJsonContainer.classList.contains("d-none") 
+                    ? "显示原始JSON" 
+                    : "隐藏原始JSON";
+            });
+
+            // 复制原始JSON逻辑
+            document.getElementById("copyRawBtn").addEventListener("click", () => {
+                const rawText = document.querySelector("#rawJsonContainer pre").textContent;
+                navigator.clipboard.writeText(rawText).then(() => {
+                    alert("原始JSON已复制到剪贴板！");
+                }).catch(err => {
+                    alert("复制失败：" + err.message);
+                });
+            });
+        });
+    </script>
+{% endblock %}

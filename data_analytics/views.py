@@ -1,27 +1,31 @@
-import os
-from tkinter import N
 import pandas as pd
-from sqlalchemy import null
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
-from io import BytesIO, StringIO
+from io import BytesIO
 from PIL import Image
 import base64
 from django.shortcuts import render, redirect, get_object_or_404
-from django.urls import reverse
 from django.contrib import messages
 from django.conf import settings
 from django.utils import timezone
 from .models import UploadedFile, AnalysisResult
 from .iotdb_connector import IOTDBConnector
 import matplotlib
+import json
+from scipy import stats
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import classification_report
+from sklearn.feature_selection import mutual_info_classif
+from sklearn.preprocessing import StandardScaler
+from .engine_analyzer import *
 matplotlib.use('Agg')  # 非交互式后端
 
 # 配置matplotlib中文字体
 sns.set_theme(font_scale=1.2)
 sns.set_style("whitegrid")
-plt.rcParams["font.family"] = ["Microsoft YaHei", "SimHei", "Heiti TC"]
+plt.rcParams["font.family"] = ["Microsoft YaHei", "SimHei"]
 
 # IOTDB设备路径
 IOTDB_DEVICE = "root.engine_data"
@@ -318,7 +322,7 @@ def correlation_analysis(request):
     connector.close()
     
     # 排除非数值型的Engine Condition（如果存在）
-    selected_measurements = [m for m in measurements if m.lower() != 'engine condition']
+    selected_measurements = [m for m in measurements if m.lower() != 'engine_condition']
     start_time = request.GET.get('start_time', '')
     end_time = request.GET.get('end_time', '')
     
@@ -387,96 +391,29 @@ def correlation_analysis(request):
     return render(request, 'data_analytics/correlation_analysis.html', context)
 
 def engine_condition_analysis(request):
-    """发动机状态特征分析视图"""
-    # 获取所有测量值
     connector = IOTDBConnector()
     connector.connect()
     measurements = connector.get_all_measurements(IOTDB_DEVICE)
-    connector.close()
-    
-    # 检查是否存在Engine Condition属性
-    condition_measure = None
-    for m in measurements:
-        if 'engine' in m.lower() and 'condition' in m.lower():
-            condition_measure = m
-            break
-    
-    selected_measurement = request.GET.get('measurement', '')
-    start_time = request.GET.get('start_time', '')
-    end_time = request.GET.get('end_time', '')
-    
-    plot_url = None
-    stats_by_condition = None
-    
-    if condition_measure and selected_measurement and start_time and end_time:
-        try:
-            # 需要同时查询状态和选中的测量值
-            query_measurements = [condition_measure, selected_measurement]
-            
-            # 从IOTDB查询数据
-            connector = IOTDBConnector()
-            connector.connect()
-            df = connector.query_data(
+    df = connector.query_data(
                 IOTDB_DEVICE,
-                query_measurements,
-                start_time,
-                end_time
+                measurements,
+                '2025/09/01/ 00:00',
+                '2025/09/10 00:00'
             )
-            connector.close()
-            
-            if df is not None and not df.empty:
-                # 确保状态是整数类型
-                df[condition_measure] = df[condition_measure].astype(int)
-                
-                # 按发动机状态分组统计
-                stats_by_condition = df.groupby(condition_measure)[selected_measurement].agg(
-                    ['count', 'mean', 'median', 'std', 'min', 'max']
-                ).to_dict()
-                
-                # 创建按状态分布的图表
-                fig, ax = plt.subplots(figsize=(12, 6))
-                sns.boxplot(x=condition_measure, y=selected_measurement, data=df, ax=ax)
-                
-                ax.set_title(f'{selected_measurement} 在不同发动机状态下的分布')
-                ax.set_xlabel('发动机状态')
-                ax.set_ylabel(selected_measurement)
-                plt.tight_layout()
-                
-                # 保存图表
-                buf = BytesIO()
-                plt.savefig(buf, format='png', bbox_inches='tight', dpi=150)
-                buf.seek(0)
-                
-                img = Image.open(buf)
-                img_byte_arr = BytesIO()
-                img.save(img_byte_arr, format='PNG')
-                img_byte_arr.seek(0)
-                plot_url = base64.b64encode(img_byte_arr.getvalue()).decode('utf-8')
-                
-                # 保存分析结果
-                AnalysisResult.objects.create(
-                    analysis_type='engine_condition',
-                    parameters={
-                        'condition_measure': condition_measure,
-                        'measurement': selected_measurement,
-                        'start_time': start_time,
-                        'end_time': end_time
-                    },
-                    result_data=stats_by_condition
-                )
-                
-        except Exception as e:
-            messages.error(request, f'发动机状态分析失败: {str(e)}')
-    
+    # 1. 特征分布分析
+    feature_result = analyze_engine_condition_features(df)
+    # 2. 互信息分析
+    mi_df, mi_img = analyze_mutual_information(df)
+    # 3. 随机森林特征重要性
+    importance_df, report, rf_img = analyze_feature_importance(df)
+    report = json.dumps(report, ensure_ascii=False, indent=2)
     context = {
-        'condition_available': bool(condition_measure),
-        'condition_measure': condition_measure,
-        'measurements': [m for m in measurements if m != condition_measure],
-        'selected_measurement': selected_measurement,
-        'start_time': start_time,
-        'end_time': end_time,
-        'plot_url': plot_url,
-        'stats_by_condition': stats_by_condition,
+        'feature_result': feature_result,
+        'mi_df': mi_df.to_html(classes='table table-bordered', index=False),
+        'mi_img': mi_img,
+        'importance_df': importance_df.to_html(classes='table table-bordered', index=False),
+        'rf_img': rf_img,
+        'report': report,
     }
     return render(request, 'data_analytics/engine_condition_analysis.html', context)
     
