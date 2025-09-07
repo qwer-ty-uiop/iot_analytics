@@ -113,9 +113,9 @@ class IOTDBConnector:
                 end_time = int(pd.to_datetime(end_time).timestamp() * 1000)
             
             # 构建查询语句
-            measurements_str = ", ".join([f"{device}.{m}" for m in measurements])
+            measurements_str = ", ".join([f"{m}" for m in measurements])
             query = f"SELECT {measurements_str} FROM {device} WHERE time >= {start_time} AND time <= {end_time}"
-            
+            print(query)
             # 执行查询
             session_data_set = self.session.execute_query_statement(query)
             
@@ -146,13 +146,13 @@ class IOTDBConnector:
     def get_all_measurements(self, device):
         """获取设备的所有测量值"""
         try:
-            query = f"SHOW MEASUREMENTS IN {device}"
+            query = f"SHOW TIMESERIES {device}.*"
             session_data_set = self.session.execute_query_statement(query)
             
             measurements = []
             while session_data_set.has_next():
                 record = session_data_set.next()
-                measurements.append(record.get_fields()[0].get_string_value())
+                measurements.append(record.get_fields()[0].get_string_value().split('.')[-1])
                 
             return measurements
         except Exception as e:
