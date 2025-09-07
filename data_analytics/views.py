@@ -26,6 +26,11 @@ plt.rcParams["font.family"] = ["Microsoft YaHei", "SimHei", "Heiti TC"]
 # IOTDB设备路径
 IOTDB_DEVICE = "root.engine_data"
 
+# -*- coding: utf-8 -*-
+# 作者: 汤弋
+# 邮箱: 185649066@qq.com
+# 创建日期: 2025-09-06
+# 功能描述: 用户请求处理
 def home(request):
     """首页视图"""
     uploaded_files = UploadedFile.objects.all()[:5]
