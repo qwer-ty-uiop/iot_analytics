@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}上传数据 - 数据分析平台{% endblock %}
+
+{% block content %}
+    <h1>上传发动机数据文件</h1>
+    <p class="lead">请上传CSV格式的数据文件，系统将自动处理并导入到IOTDB。</p>
+    
+    <div class="card mt-4">
+        <div class="card-body">
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                
+                <div class="mb-3">
+                    <label for="csv_file" class="form-label">选择CSV文件</label>
+                    <input type="file" class="form-control" id="csv_file" name="csv_file" accept=".csv" required>
+                    <div class="form-text">
+                        支持的格式: .csv (最大文件大小: 10MB)
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-upload me-1"></i>上传文件
+                </button>
+                <a href="{% url 'home' %}" class="btn btn-secondary ms-2">
+                    <i class="fas fa-arrow-left me-1"></i>返回首页
+                </a>
+            </form>
+        </div>
+    </div>
+{% endblock %}
+    

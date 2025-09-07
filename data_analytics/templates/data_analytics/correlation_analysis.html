@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+
+{% block title %}相关性分析 - 数据分析平台{% endblock %}
+
+{% block content %}
+    <h1>属性相关性分析</h1>
+    <p class="lead">分析不同属性之间的相关性，正值表示正相关，负值表示负相关，值越接近±1表示相关性越强。</p>
+    
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">选择要分析的属性 (默认全选)</label>
+                    <select name="measurements" class="form-select" multiple size="5">
+                        {% for measurement in measurements %}
+                            <option value="{{ measurement }}" 
+                                {% if measurement in selected_measurements %}selected{% endif %}>
+                                {{ measurement }}
+                            </option>
+                        {% empty %}
+                            <option disabled>没有可用的属性，请先导入数据</option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-text">按住Ctrl键可选择多个属性，不选则默认分析所有属性</div>
+                </div>
+                
+                <div class="col-md-3">
+                    <label for="start_time" class="form-label">开始时间</label>
+                    <input type="datetime-local" class="form-control" id="start_time" 
+                           name="start_time" value="{{ start_time }}" required>
+                </div>
+                
+                <div class="col-md-3">
+                    <label for="end_time" class="form-label">结束时间</label>
+                    <input type="datetime-local" class="form-control" id="end_time" 
+                           name="end_time" value="{{ end_time }}" required>
+                </div>
+                
+                <div class="col-12">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-project-diagram me-1"></i>分析相关性
+                    </button>
+                    <a href="{% url 'correlation_analysis' %}" class="btn btn-secondary ms-2">
+                        <i class="fas fa-sync-alt me-1"></i>重置
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    {% if heatmap_plot_url %}
+        <div class="plot-container">
+            <h3>属性相关性热图</h3>
+            <div class="text-center">
+                <img src="data:image/png;base64,{{ heatmap_plot_url }}" alt="属性相关性热图" class="img-fluid">
+            </div>
+            
+            <div class="mt-4">
+                <h4>相关性分析结论</h4>
+                <div class="card">
+                    <div class="card-body">
+                        <p>根据相关性分析结果，我们可以得出以下结论：</p>
+                        <ul>
+                            {% for measure1, others in correlation_results.items %}
+                                {% for measure2, value in others.items %}
+                                    {% if measure1 != measure2 %}
+                                        {% if value > 0.7 %}
+                                            <li><strong>{{ measure1 }}</strong> 与 <strong>{{ measure2 }}</strong> 呈强正相关 (相关系数: {{ value|floatformat:4 }})</li>
+                                        {% elif value < -0.7 %}
+                                            <li><strong>{{ measure1 }}</strong> 与 <strong>{{ measure2 }}</strong> 呈强负相关 (相关系数: {{ value|floatformat:4 }})</li>
+                                        {% elif value > 0.3 and value <= 0.7 %}
+                                            <li><strong>{{ measure1 }}</strong> 与 <strong>{{ measure2 }}</strong> 呈中等正相关 (相关系数: {{ value|floatformat:4 }})</li>
+                                        {% elif value < -0.3 and value >= -0.7 %}
+                                            <li><strong>{{ measure1 }}</strong> 与 <strong>{{ measure2 }}</strong> 呈中等负相关 (相关系数: {{ value|floatformat:4 }})</li>
+                                        {% endif %}
+                                    {% endif %}
+                                {% endfor %}
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% elif request.GET %}
+        <div class="alert alert-warning">
+            <i class="fas fa-exclamation-triangle me-2"></i>没有找到符合条件的数据，请检查选择的时间范围和属性。
+        </div>
+    {% endif %}
+{% endblock %}
+    

@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+
+{% block title %}属性曲线 - 数据分析平台{% endblock %}
+
+{% block content %}
+    <h1>属性随时间变化曲线</h1>
+    <p class="lead">选择要查看的属性和时间范围，查看其随时间变化的趋势。</p>
+    
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">选择属性</label>
+                    <select name="measurements" class="form-select" multiple size="5" required>
+                        {% for measurement in measurements %}
+                            <option value="{{ measurement }}" 
+                                {% if measurement in selected_measurements %}selected{% endif %}>
+                                {{ measurement }}
+                            </option>
+                        {% empty %}
+                            <option disabled>没有可用的属性，请先导入数据</option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-text">按住Ctrl键可选择多个属性</div>
+                </div>
+                
+                <div class="col-md-3">
+                    <label for="start_time" class="form-label">开始时间</label>
+                    <input type="datetime-local" class="form-control" id="start_time" 
+                           name="start_time" value="{{ start_time }}" required>
+                </div>
+                
+                <div class="col-md-3">
+                    <label for="end_time" class="form-label">结束时间</label>
+                    <input type="datetime-local" class="form-control" id="end_time" 
+                           name="end_time" value="{{ end_time }}" required>
+                </div>
+                
+                <div class="col-12">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-chart-line me-1"></i>生成曲线
+                    </button>
+                    <a href="{% url 'attribute_curves' %}" class="btn btn-secondary ms-2">
+                        <i class="fas fa-sync-alt me-1"></i>重置
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    {% if plot_url %}
+        <div class="plot-container">
+            <h3>属性随时间变化曲线</h3>
+            <div class="text-center">
+                <img src="data:image/png;base64,{{ plot_url }}" alt="属性随时间变化曲线" class="img-fluid">
+            </div>
+        </div>
+    {% elif request.GET %}
+        <div class="alert alert-warning">
+            <i class="fas fa-exclamation-triangle me-2"></i>没有找到符合条件的数据，请检查选择的时间范围和属性。
+        </div>
+    {% endif %}
+{% endblock %}
+    
