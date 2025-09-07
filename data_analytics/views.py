@@ -1,5 +1,7 @@
 import os
+from tkinter import N
 import pandas as pd
+from sqlalchemy import null
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
@@ -17,9 +19,9 @@ import matplotlib
 matplotlib.use('Agg')  # 非交互式后端
 
 # 配置matplotlib中文字体
-plt.rcParams["font.family"] = ["SimHei", "WenQuanYi Micro Hei", "Heiti TC"]
-sns.set(font_scale=1.2)
+sns.set_theme(font_scale=1.2)
 sns.set_style("whitegrid")
+plt.rcParams["font.family"] = ["Microsoft YaHei", "SimHei", "Heiti TC"]
 
 # IOTDB设备路径
 IOTDB_DEVICE = "root.engine_data"
@@ -226,6 +228,7 @@ def histogram_analysis(request):
     end_time = request.GET.get('end_time', '')
     
     plot_url = None
+    distribution_stats = None
     
     if selected_measurement and start_time and end_time:
         try:
@@ -265,14 +268,13 @@ def histogram_analysis(request):
                 # 计算分布特征
                 data = df[selected_measurement].dropna()
                 distribution_stats = {
-                    'mean': data.mean(),
-                    'median': data.median(),
-                    'std': data.std(),
-                    'min': data.min(),
-                    'max': data.max(),
-                    'count': data.count()
+                    'mean': float(data.mean()),
+                    'median': float(data.median()),
+                    'std': float(data.std()),
+                    'min': float(data.min()),
+                    'max': float(data.max()),
+                    'count': int(data.count())
                 }
-                
                 # 保存分析结果
                 AnalysisResult.objects.create(
                     analysis_type='histogram',
@@ -336,7 +338,7 @@ def correlation_analysis(request):
                 # 计算相关性
                 corr_matrix = df[selected_measurements].corr()
                 correlation_results = corr_matrix.to_dict()
-                
+                print(correlation_results)
                 # 创建相关性热图
                 fig, ax = plt.subplots(figsize=(12, 10))
                 sns.heatmap(corr_matrix, annot=True, cmap='coolwarm', vmin=-1, vmax=1, ax=ax)

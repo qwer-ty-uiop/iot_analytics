@@ -66,14 +66,18 @@
                             {% for measure1, others in correlation_results.items %}
                                 {% for measure2, value in others.items %}
                                     {% if measure1 != measure2 %}
-                                        {% if value > 0.7 %}
-                                            <li><strong>{{ measure1 }}</strong> 与 <strong>{{ measure2 }}</strong> 呈强正相关 (相关系数: {{ value|floatformat:4 }})</li>
-                                        {% elif value < -0.7 %}
-                                            <li><strong>{{ measure1 }}</strong> 与 <strong>{{ measure2 }}</strong> 呈强负相关 (相关系数: {{ value|floatformat:4 }})</li>
-                                        {% elif value > 0.3 and value <= 0.7 %}
-                                            <li><strong>{{ measure1 }}</strong> 与 <strong>{{ measure2 }}</strong> 呈中等正相关 (相关系数: {{ value|floatformat:4 }})</li>
-                                        {% elif value < -0.3 and value >= -0.7 %}
-                                            <li><strong>{{ measure1 }}</strong> 与 <strong>{{ measure2 }}</strong> 呈中等负相关 (相关系数: {{ value|floatformat:4 }})</li>
+                                        {% if value >= 0.7 %}
+                                            <li><strong>{{ measure1 }}</strong> 与 <strong>{{ measure2 }}</strong> 呈<strong>强正相关</strong> (相关系数: {{ value|floatformat:4 }})</li>
+                                        {% elif value <= -0.7 %}
+                                            <li><strong>{{ measure1 }}</strong> 与 <strong>{{ measure2 }}</strong> 呈<strong>强负相关</strong> (相关系数: {{ value|floatformat:4 }})</li>
+                                        {% elif value >= 0.3 and value < 0.7 %}
+                                            <li><strong>{{ measure1 }}</strong> 与 <strong>{{ measure2 }}</strong> 呈<strong>中等正相关</strong> (相关系数: {{ value|floatformat:4 }})</li>
+                                        {% elif value <= -0.3 and value > -0.7 %}
+                                            <li><strong>{{ measure1 }}</strong> 与 <strong>{{ measure2 }}</strong> 呈<strong>中等负相关</strong> (相关系数: {{ value|floatformat:4 }})</li>
+                                        {% elif value > 0 and value < 0.3 %}
+                                            <li><strong>{{ measure1 }}</strong> 与 <strong>{{ measure2 }}</strong> 呈<strong>弱正相关</strong> (相关系数: {{ value|floatformat:4 }})</li>
+                                        {% elif value < 0 and value > -0.3 %}
+                                            <li><strong>{{ measure1 }}</strong> 与 <strong>{{ measure2 }}</strong> 呈<strong>弱负相关</strong> (相关系数: {{ value|floatformat:4 }})</li>
                                         {% endif %}
                                     {% endif %}
                                 {% endfor %}

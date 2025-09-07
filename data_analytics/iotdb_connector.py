@@ -115,7 +115,6 @@ class IOTDBConnector:
             # 构建查询语句
             measurements_str = ", ".join([f"{m}" for m in measurements])
             query = f"SELECT {measurements_str} FROM {device} WHERE time >= {start_time} AND time <= {end_time}"
-            print(query)
             # 执行查询
             session_data_set = self.session.execute_query_statement(query)
             
