@@ -33,13 +33,15 @@
                 <div class="col-md-3">
                     <label for="start_time" class="form-label">开始时间</label>
                     <input type="datetime-local" class="form-control" id="start_time" 
-                           name="start_time" value="{{ start_time }}" required>
+                           name="start_time" value="{{ start_time }}" required
+                           onclick="this.showPicker()" style="cursor: pointer;">
                 </div>
                 
                 <div class="col-md-3">
                     <label for="end_time" class="form-label">结束时间</label>
                     <input type="datetime-local" class="form-control" id="end_time" 
-                           name="end_time" value="{{ end_time }}" required>
+                           name="end_time" value="{{ end_time }}" required
+                           onclick="this.showPicker()" style="cursor: pointer;">
                 </div>
                 
                 <div class="col-1">
