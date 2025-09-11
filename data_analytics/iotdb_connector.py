@@ -142,6 +142,49 @@ class IOTDBConnector:
         except Exception as e:
             print(f"查询数据失败: {str(e)}")
             return None
+        
+    def query_data(self, device, measurements):
+        """
+        查询指定时间范围内的数据
+        
+        Args:
+            device: 设备路径
+            measurements: 要查询的测量值列表
+            
+        Returns:
+            DataFrame包含查询结果
+        """
+        try:
+            
+            # 构建查询语句
+            measurements_str = ", ".join([f"{m}" for m in measurements])
+            query = f"SELECT {measurements_str} FROM {device}"
+            # 执行查询
+            session_data_set = self.session.execute_query_statement(query)
+            
+            # 转换结果为DataFrame
+            column_names = ["timestamp"] + measurements
+            data = []
+            
+            while session_data_set.has_next():
+                record = session_data_set.next()
+                timestamp = record.get_timestamp()
+                values = [record.get_fields()[i].get_string_value() for i in range(len(measurements))]
+                data.append([timestamp] + values)
+            
+            df = pd.DataFrame(data, columns=column_names)
+            
+            # 转换时间戳为datetime
+            df["timestamp"] = pd.to_datetime(df["timestamp"], unit='ms')
+            
+            # 转换数值列
+            for col in measurements:
+                df[col] = pd.to_numeric(df[col], errors='coerce')
+                
+            return df
+        except Exception as e:
+            print(f"查询数据失败: {str(e)}")
+            return None
     
     def get_all_measurements(self, device):
         """获取设备的所有测量值"""

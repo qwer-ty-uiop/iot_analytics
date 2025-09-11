@@ -396,9 +396,7 @@ def engine_condition_analysis(request):
     measurements = connector.get_all_measurements(IOTDB_DEVICE)
     df = connector.query_data(
                 IOTDB_DEVICE,
-                measurements,
-                '2025/09/01/ 00:00',
-                '2025/09/10 00:00'
+                measurements
             )
     # 1. 特征分布分析
     feature_result = analyze_engine_condition_features(df)
